@@ -392,10 +392,32 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .help-item p{margin:8px 0 0;padding-inline-start:34px;color:var(--text);line-height:1.6;font-size:14px}
 .help-item .hi{width:26px;text-align:center;font-size:18px}
 .help-item.flash{background:var(--main-light)}
+.lock{position:fixed;inset:0;z-index:1000;background:var(--grad);display:flex;align-items:center;justify-content:center;padding:20px}
+.lock[hidden]{display:none}
+.lock-box{background:var(--card);border-radius:22px;padding:26px 22px;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,.25);text-align:center}
+.lock-box h1{font-size:22px;margin:6px 0 4px}
+.lock-box .muted{margin-bottom:16px;line-height:1.5}
+.lock-box .input{margin-bottom:10px;text-align:center}
+.lock-logo{font-size:40px}
+.lock-link{background:none;border:0;color:var(--muted);font-size:13px;text-decoration:underline;margin-top:8px}
+body.locked{overflow:hidden}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="lock" id="lock" hidden>
+  <div class="lock-box">
+    <div class="lock-logo">✈️</div>
+    <h1 id="lockTitle">כניסה</h1>
+    <p class="muted" id="lockSub"></p>
+    <input class="input" id="lockUser" placeholder="שם משתמש" autocomplete="username" autocapitalize="off" dir="ltr">
+    <input class="input" id="lockPass" type="password" placeholder="סיסמה" autocomplete="current-password" dir="ltr">
+    <input class="input" id="lockPass2" type="password" placeholder="סיסמה שוב" autocomplete="new-password" dir="ltr" hidden>
+    <button class="btn btn-main" id="lockGo" style="width:100%">כניסה</button>
+    <div class="form-err" id="lockErr"></div>
+    <button class="lock-link" id="lockForgot" hidden>שכחתי סיסמה</button>
+  </div>
+</div>
 
 <header class="app-header">
   <div class="header-row">
@@ -516,6 +538,11 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
       <div id="installBox"></div>
       <button class="btn btn-soft" id="shareApp" style="width:100%;margin-top:10px">🔗 שלח את האפליקציה לחבר</button>
       <p class="muted" style="margin-top:8px">החבר מקבל אפליקציה ריקה משלו. הנתונים שלו נשמרים רק בטלפון שלו, והגיבוי שלו הוא קובץ שנשאר אצלו. הנתונים שלך לא נשלחים איתו.</p>
+    </div>
+    <div class="card">
+      <h2>🔐 כניסה</h2>
+      <p class="muted" style="margin-bottom:10px" id="authInfo"></p>
+      <div class="btn-row"><button class="btn btn-soft" id="lockNow">🔒 נעל עכשיו</button><button class="btn btn-soft" id="changePass">החלף סיסמה</button></div>
     </div>
     <div class="card">
       <h2>💾 גיבוי</h2>
@@ -2710,6 +2737,76 @@ function boot(){
 loadState();
 boot();
 refreshRates();
+
+/* =========================================================
+   Login (username + password, kept only on this phone)
+   ========================================================= */
+const AUTH_KEY = 'trip-auth', SESSION_KEY = 'trip-unlocked';
+const enc = new TextEncoder();
+const hex = buf => [...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function hashPass(user, pass, salt){
+  const base = await crypto.subtle.importKey('raw', enc.encode(user.trim().toLowerCase() + '\u0000' + pass), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name:'PBKDF2', salt:enc.encode(salt), iterations:120000, hash:'SHA-256' }, base, 256));
+}
+function getAuth(){ try{ return JSON.parse(LS.get(AUTH_KEY) || 'null'); }catch(e){ return null; } }
+let lockMode = 'login';
+function showLock(mode){
+  lockMode = mode || (getAuth() ? 'login' : 'create');
+  const a = getAuth();
+  $('lock').hidden = false; document.body.classList.add('locked');
+  $('lockErr').textContent = '';
+  $('lockPass').value = ''; $('lockPass2').value = '';
+  const create = lockMode === 'create' || lockMode === 'change';
+  $('lockPass2').hidden = !create;
+  $('lockForgot').hidden = lockMode !== 'login';
+  $('lockTitle').textContent = lockMode === 'create' ? 'יצירת משתמש' : lockMode === 'change' ? 'סיסמה חדשה' : 'כניסה';
+  $('lockSub').textContent = lockMode === 'create' ? 'בחר שם משתמש וסיסמה. הם נשמרים רק בטלפון הזה, ובכל פתיחה של האפליקציה תתבקש להיכנס.'
+    : lockMode === 'change' ? 'בחר סיסמה חדשה.' : 'הכנס שם משתמש וסיסמה.';
+  $('lockGo').textContent = create ? 'שמור והיכנס' : 'כניסה';
+  $('lockPass').autocomplete = create ? 'new-password' : 'current-password';
+  if(lockMode === 'login' && a) $('lockUser').value = a.user;
+  else if(lockMode === 'change' && a) $('lockUser').value = a.user;
+  setTimeout(()=>($('lockUser').value ? $('lockPass') : $('lockUser')).focus(), 50);
+}
+function hideLock(){ $('lock').hidden = true; document.body.classList.remove('locked'); try{ sessionStorage.setItem(SESSION_KEY, '1'); }catch(e){} renderAuthInfo(); }
+async function lockSubmit(){
+  const err = $('lockErr'), user = $('lockUser').value.trim(), pass = $('lockPass').value;
+  if(!window.crypto || !crypto.subtle){ err.textContent = 'הכניסה עובדת רק בכתובת https'; return; }
+  if(!user){ err.textContent = 'כתוב שם משתמש'; return; }
+  if(lockMode === 'login'){
+    const a = getAuth();
+    if(a && a.user.toLowerCase() === user.toLowerCase() && await hashPass(user, pass, a.salt) === a.hash){ hideLock(); return; }
+    err.textContent = 'שם משתמש או סיסמה לא נכונים';
+    $('lockPass').value = ''; return;
+  }
+  if(pass.length < 4){ err.textContent = 'הסיסמה צריכה להיות לפחות 4 תווים'; return; }
+  if(pass !== $('lockPass2').value){ err.textContent = 'הסיסמאות לא זהות'; return; }
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
+  LS.set(AUTH_KEY, JSON.stringify({ user, salt, hash: await hashPass(user, pass, salt), at:Date.now() }));
+  hideLock(); toast(lockMode === 'change' ? '✓ הסיסמה הוחלפה' : `✓ ברוך הבא, ${user}`);
+}
+function forgotPass(){
+  if(!confirm('אין דרך לשחזר את הסיסמה, כי היא שמורה רק בטלפון.\n\nאפשר לאפס: כל הנתונים בטלפון יימחקו, ותיצור משתמש חדש. אחר כך תוכל לשחזר מקובץ גיבוי.\n\nלאפס?')) return;
+  if(!confirm('בטוח? כל ההוצאות בטלפון הזה יימחקו.')) return;
+  ['trip-data','backup-at','changed-at',AUTH_KEY].forEach(k=>LS.del(k));
+  location.reload();
+}
+function renderAuthInfo(){
+  const a = getAuth(), el = $('authInfo'); if(!el) return;
+  el.textContent = a ? `מחובר בתור ${a.user}. האפליקציה תבקש סיסמה בכל פתיחה מחדש.` : '';
+}
+$('lockGo').addEventListener('click', lockSubmit);
+['lockUser','lockPass','lockPass2'].forEach(id=>$(id).addEventListener('keydown', e=>{ if(e.key === 'Enter') lockSubmit(); }));
+$('lockForgot').addEventListener('click', forgotPass);
+$('lockNow').addEventListener('click', ()=>{ try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){} showLock('login'); });
+$('changePass').addEventListener('click', ()=>showLock('change'));
+(function initLock(){
+  let open = false; try{ open = sessionStorage.getItem(SESSION_KEY) === '1'; }catch(e){}
+  if(!getAuth()) showLock('create');
+  else if(!open) showLock('login');
+  renderAuthInfo();
+})();
+
 
 </script>
 </body>
