@@ -401,6 +401,27 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .lock-logo{font-size:40px}
 .lock-link{background:none;border:0;color:var(--muted);font-size:13px;text-decoration:underline;margin-top:8px}
 body.locked{overflow:hidden}
+.tour{position:fixed;inset:0;z-index:900}
+.tour[hidden]{display:none}
+.tour-block{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.tour-hole:not([hidden]) ~ .tour-card{}
+.tour-hole{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.55),0 0 0 3px #fff;transition:all .3s ease;pointer-events:none;z-index:901}
+.tour-hole:not([hidden]) + .tour-card, .tour-hole:not([hidden]){}
+.tour:has(.tour-hole:not([hidden])) .tour-block{background:transparent}
+.tour-card{position:fixed;left:14px;right:14px;max-width:440px;margin:0 auto;background:var(--card);border-radius:20px;padding:18px 18px 12px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:902;transition:top .3s ease,bottom .3s ease}
+.tour-card.mid{top:50%;transform:translateY(-50%)}
+.tour-card.top{top:calc(env(safe-area-inset-top,0px) + 16px)}
+.tour-card.bottom{bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
+.tour-card h3{font-size:18px;font-weight:800;margin:8px 0 6px;color:var(--main)}
+.tour-card p{font-size:14.5px;line-height:1.6;margin:0 0 14px}
+.tour-dots{display:flex;gap:4px;justify-content:center}
+.tour-dots i{width:6px;height:6px;border-radius:3px;background:var(--border);transition:all .2s}
+.tour-dots i.done{background:var(--main-2);opacity:.6}
+.tour-dots i.on{width:18px;background:var(--main)}
+.tour-btns{display:flex;gap:8px}
+.tour-btns .btn{flex:1;padding:12px}
+.tour-btns .btn[hidden]{display:none}
+.tour-card .lock-link{display:block;margin:8px auto 0}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -410,12 +431,36 @@ body.locked{overflow:hidden}
     <div class="lock-logo">✈️</div>
     <h1 id="lockTitle">כניסה</h1>
     <p class="muted" id="lockSub"></p>
-    <input class="input" id="lockUser" placeholder="שם משתמש" autocomplete="username" autocapitalize="off" dir="ltr">
-    <input class="input" id="lockPass" type="password" placeholder="סיסמה" autocomplete="current-password" dir="ltr">
-    <input class="input" id="lockPass2" type="password" placeholder="סיסמה שוב" autocomplete="new-password" dir="ltr" hidden>
-    <button class="btn btn-main" id="lockGo" style="width:100%">כניסה</button>
+    <div id="lockForm">
+      <input class="input" id="lockUser" placeholder="שם משתמש" autocomplete="username" autocapitalize="off" dir="ltr">
+      <input class="input" id="lockPass" type="password" placeholder="סיסמה" autocomplete="current-password" dir="ltr">
+      <input class="input" id="lockPass2" type="password" placeholder="סיסמה שוב" autocomplete="new-password" dir="ltr" hidden>
+      <button class="btn btn-main" id="lockGo" style="width:100%">כניסה</button>
+    </div>
+    <div id="lockFaceBox" hidden>
+      <button class="btn btn-main" id="lockFace" style="width:100%">🙂 פתח עם Face ID</button>
+      <button class="lock-link" id="lockUsePass">כניסה עם סיסמה</button>
+    </div>
+    <div id="lockOffer" hidden>
+      <button class="btn btn-main" id="offerFace" style="width:100%">כן, הפעל Face ID</button>
+      <button class="btn btn-soft" id="offerSkip" style="width:100%;margin-top:8px">לא, פשוט להישאר מחובר</button>
+    </div>
     <div class="form-err" id="lockErr"></div>
     <button class="lock-link" id="lockForgot" hidden>שכחתי סיסמה</button>
+  </div>
+</div>
+<div class="tour" id="tour" hidden>
+  <div class="tour-block"></div>
+  <div class="tour-hole" id="tourHole" hidden></div>
+  <div class="tour-card mid" id="tourCard" role="dialog" aria-live="polite">
+    <div class="tour-dots" id="tourDots"></div>
+    <h3 id="tourTitle"></h3>
+    <p id="tourText"></p>
+    <div class="tour-btns">
+      <button class="btn btn-soft" id="tourPrev">הקודם</button>
+      <button class="btn btn-main" id="tourNext">הבא</button>
+    </div>
+    <button class="lock-link" id="tourSkip">דלג</button>
   </div>
 </div>
 
@@ -498,7 +543,8 @@ body.locked{overflow:hidden}
   <section class="page" id="page-shared"><div id="shared"></div></section>
   <section class="page" id="page-help">
     <div class="card"><h2>📖 מילון מושגים</h2><p class="muted" style="margin-bottom:10px">כל המושגים באפליקציה, בשפה פשוטה. לחיצה על מושג פותחת הסבר. גם סימני ה־? שבאפליקציה מובילים לכאן.</p>
-      <input class="input" id="helpSearch" type="search" placeholder="🔍 חיפוש מושג"></div>
+      <input class="input" id="helpSearch" type="search" placeholder="🔍 חיפוש מושג">
+      <button class="btn btn-soft" id="helpTour" style="width:100%;margin-top:10px">🎓 הדרכה שלב אחרי שלב</button></div>
     <div id="helpList"></div>
   </section>
 
@@ -542,7 +588,9 @@ body.locked{overflow:hidden}
     <div class="card">
       <h2>🔐 כניסה</h2>
       <p class="muted" style="margin-bottom:10px" id="authInfo"></p>
+      <div class="field"><label>כשפותחים את האפליקציה</label><div class="chips" id="authModes"></div></div>
       <div class="btn-row"><button class="btn btn-soft" id="lockNow">🔒 נעל עכשיו</button><button class="btn btn-soft" id="changePass">החלף סיסמה</button></div>
+      <button class="btn btn-soft" id="replayTour" style="width:100%;margin-top:8px">🎓 הדרכה מההתחלה</button>
     </div>
     <div class="card">
       <h2>💾 גיבוי</h2>
@@ -2739,36 +2787,96 @@ boot();
 refreshRates();
 
 /* =========================================================
-   Login (username + password, kept only on this phone)
+   Login: username + password once, then stay signed in
+   (or Face ID / password on every open). Kept only on this phone.
    ========================================================= */
 const AUTH_KEY = 'trip-auth', SESSION_KEY = 'trip-unlocked';
 const enc = new TextEncoder();
 const hex = buf => [...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/') + '==='.slice((s.length + 3) % 4)), c=>c.charCodeAt(0));
 async function hashPass(user, pass, salt){
   const base = await crypto.subtle.importKey('raw', enc.encode(user.trim().toLowerCase() + '\u0000' + pass), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits({ name:'PBKDF2', salt:enc.encode(salt), iterations:120000, hash:'SHA-256' }, base, 256));
 }
 function getAuth(){ try{ return JSON.parse(LS.get(AUTH_KEY) || 'null'); }catch(e){ return null; } }
+function setAuth(a){ LS.set(AUTH_KEY, JSON.stringify(a)); }
+const authMode = a => (a && a.mode) || 'remember';
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const bioName = isIOS ? 'Face ID' : 'טביעת אצבע / זיהוי פנים';
+let faceOk = null;
+async function faceAvailable(){
+  if(faceOk !== null) return faceOk;
+  try{ faceOk = !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }
+  catch(e){ faceOk = false; }
+  return faceOk;
+}
+async function registerFace(){
+  const a = getAuth(); if(!a) return false;
+  try{
+    const cred = await navigator.credentials.create({ publicKey:{
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp:{ name:'הוצאות בחו״ל', id: location.hostname },
+      user:{ id: crypto.getRandomValues(new Uint8Array(16)), name: a.user, displayName: a.user },
+      pubKeyCredParams:[{ type:'public-key', alg:-7 }, { type:'public-key', alg:-257 }],
+      authenticatorSelection:{ authenticatorAttachment:'platform', userVerification:'required', residentKey:'preferred' },
+      timeout:60000, attestation:'none' } });
+    if(!cred) return false;
+    a.cred = b64u(cred.rawId); a.mode = 'faceid'; setAuth(a);
+    return true;
+  }catch(e){ console.warn('face register', e); return false; }
+}
+async function checkFace(){
+  const a = getAuth(); if(!a || !a.cred) return false;
+  try{
+    const r = await navigator.credentials.get({ publicKey:{
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials:[{ type:'public-key', id: unb64u(a.cred), transports:['internal'] }],
+      userVerification:'required', timeout:60000, rpId: location.hostname } });
+    return !!r && b64u(r.rawId) === a.cred;
+  }catch(e){ console.warn('face check', e); return false; }
+}
+
 let lockMode = 'login';
 function showLock(mode){
-  lockMode = mode || (getAuth() ? 'login' : 'create');
+  lockMode = mode;
   const a = getAuth();
   $('lock').hidden = false; document.body.classList.add('locked');
   $('lockErr').textContent = '';
   $('lockPass').value = ''; $('lockPass2').value = '';
-  const create = lockMode === 'create' || lockMode === 'change';
-  $('lockPass2').hidden = !create;
-  $('lockForgot').hidden = lockMode !== 'login';
-  $('lockTitle').textContent = lockMode === 'create' ? 'יצירת משתמש' : lockMode === 'change' ? 'סיסמה חדשה' : 'כניסה';
-  $('lockSub').textContent = lockMode === 'create' ? 'בחר שם משתמש וסיסמה. הם נשמרים רק בטלפון הזה, ובכל פתיחה של האפליקציה תתבקש להיכנס.'
-    : lockMode === 'change' ? 'בחר סיסמה חדשה.' : 'הכנס שם משתמש וסיסמה.';
-  $('lockGo').textContent = create ? 'שמור והיכנס' : 'כניסה';
-  $('lockPass').autocomplete = create ? 'new-password' : 'current-password';
-  if(lockMode === 'login' && a) $('lockUser').value = a.user;
-  else if(lockMode === 'change' && a) $('lockUser').value = a.user;
-  setTimeout(()=>($('lockUser').value ? $('lockPass') : $('lockUser')).focus(), 50);
+  const form = mode === 'create' || mode === 'change' || mode === 'login';
+  $('lockForm').hidden = !form;
+  $('lockFaceBox').hidden = mode !== 'face';
+  $('lockOffer').hidden = mode !== 'offer';
+  $('lockPass2').hidden = !(mode === 'create' || mode === 'change');
+  $('lockForgot').hidden = !(mode === 'login' || mode === 'face');
+  const T = { create:'יצירת משתמש', change:'סיסמה חדשה', login:'כניסה', face:`שלום ${a ? a.user : ''} 👋`, offer:'✓ המשתמש נוצר' };
+  const S = {
+    create:'בוחרים שם משתמש וסיסמה פעם אחת. אחר כך האפליקציה זוכרת אותך.',
+    change:'בחר סיסמה חדשה.',
+    login:'הכנס שם משתמש וסיסמה.',
+    face:`פותחים עם ${bioName}.`,
+    offer:`רוצה לפתוח את האפליקציה עם ${bioName}? ככה מי שמחזיק את הטלפון שלך לא יוכל לראות את ההוצאות. אפשר גם פשוט להישאר מחובר.`
+  };
+  $('lockTitle').textContent = T[mode]; $('lockSub').textContent = S[mode];
+  $('lockGo').textContent = mode === 'login' ? 'כניסה' : 'שמור והיכנס';
+  $('lockFace').textContent = `🙂 פתח עם ${bioName}`;
+  $('offerFace').textContent = `כן, הפעל ${bioName}`;
+  $('lockPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  if((mode === 'login' || mode === 'change') && a) $('lockUser').value = a.user;
+  if(form) setTimeout(()=>($('lockUser').value ? $('lockPass') : $('lockUser')).focus(), 50);
 }
-function hideLock(){ $('lock').hidden = true; document.body.classList.remove('locked'); try{ sessionStorage.setItem(SESSION_KEY, '1'); }catch(e){} renderAuthInfo(); }
+function hideLock(){
+  $('lock').hidden = true; document.body.classList.remove('locked');
+  try{ sessionStorage.setItem(SESSION_KEY, '1'); }catch(e){}
+  renderAuthSettings();
+}
+function finishFirstLogin(){
+  hideLock();
+  const a = getAuth();
+  toast(`✓ ברוך הבא, ${a.user}`);
+  if(!LS.get('tour-done')) setTimeout(startTour, 500);
+}
 async function lockSubmit(){
   const err = $('lockErr'), user = $('lockUser').value.trim(), pass = $('lockPass').value;
   if(!window.crypto || !crypto.subtle){ err.textContent = 'הכניסה עובדת רק בכתובת https'; return; }
@@ -2782,8 +2890,15 @@ async function lockSubmit(){
   if(pass.length < 4){ err.textContent = 'הסיסמה צריכה להיות לפחות 4 תווים'; return; }
   if(pass !== $('lockPass2').value){ err.textContent = 'הסיסמאות לא זהות'; return; }
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
-  LS.set(AUTH_KEY, JSON.stringify({ user, salt, hash: await hashPass(user, pass, salt), at:Date.now() }));
-  hideLock(); toast(lockMode === 'change' ? '✓ הסיסמה הוחלפה' : `✓ ברוך הבא, ${user}`);
+  const old = getAuth() || {};
+  setAuth({ user, salt, hash: await hashPass(user, pass, salt), at:Date.now(), mode: lockMode === 'change' ? authMode(old) : 'remember', cred: lockMode === 'change' ? old.cred : undefined });
+  if(lockMode === 'change'){ hideLock(); toast('✓ הסיסמה הוחלפה'); return; }
+  if(await faceAvailable()) showLock('offer'); else finishFirstLogin();
+}
+async function faceUnlock(){
+  $('lockErr').textContent = '';
+  if(await checkFace()) hideLock();
+  else $('lockErr').textContent = `${bioName} לא הצליח. נסה שוב, או היכנס עם סיסמה.`;
 }
 function forgotPass(){
   if(!confirm('אין דרך לשחזר את הסיסמה, כי היא שמורה רק בטלפון.\n\nאפשר לאפס: כל הנתונים בטלפון יימחקו, ותיצור משתמש חדש. אחר כך תוכל לשחזר מקובץ גיבוי.\n\nלאפס?')) return;
@@ -2791,20 +2906,101 @@ function forgotPass(){
   ['trip-data','backup-at','changed-at',AUTH_KEY].forEach(k=>LS.del(k));
   location.reload();
 }
-function renderAuthInfo(){
-  const a = getAuth(), el = $('authInfo'); if(!el) return;
-  el.textContent = a ? `מחובר בתור ${a.user}. האפליקציה תבקש סיסמה בכל פתיחה מחדש.` : '';
+async function renderAuthSettings(){
+  const a = getAuth(), el = $('authInfo'); if(!el || !a) return;
+  const m = authMode(a), fa = await faceAvailable();
+  el.textContent = `מחובר בתור ${a.user}.`;
+  const opts = [['remember','להישאר מחובר'], ...(fa ? [['faceid', bioName]] : []), ['password','סיסמה בכל פעם']];
+  $('authModes').innerHTML = opts.map(([k,l])=>`<button class="chip ${m===k?'on':''}" data-authmode="${k}">${l}</button>`).join('');
+  $('lockNow').hidden = m === 'remember';
+}
+async function setAuthMode(m){
+  const a = getAuth(); if(!a) return;
+  if(m === 'faceid' && !a.cred){
+    if(!(await registerFace())){ toast(`${bioName} לא הופעל`); return; }
+  } else { a.mode = m; setAuth(a); }
+  renderAuthSettings();
+  toast(m === 'remember' ? '✓ תישאר מחובר' : m === 'faceid' ? `✓ ${bioName} יופעל בכל פתיחה` : '✓ תתבקש סיסמה בכל פתיחה');
 }
 $('lockGo').addEventListener('click', lockSubmit);
 ['lockUser','lockPass','lockPass2'].forEach(id=>$(id).addEventListener('keydown', e=>{ if(e.key === 'Enter') lockSubmit(); }));
 $('lockForgot').addEventListener('click', forgotPass);
-$('lockNow').addEventListener('click', ()=>{ try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){} showLock('login'); });
+$('lockFace').addEventListener('click', faceUnlock);
+$('lockUsePass').addEventListener('click', ()=>showLock('login'));
+$('offerFace').addEventListener('click', async ()=>{ if(!(await registerFace())) toast(`${bioName} לא הופעל. תישאר מחובר`); finishFirstLogin(); });
+$('offerSkip').addEventListener('click', finishFirstLogin);
+$('lockNow').addEventListener('click', ()=>{ try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){} const a = getAuth(); showLock(authMode(a) === 'faceid' && a.cred ? 'face' : 'login'); });
 $('changePass').addEventListener('click', ()=>showLock('change'));
-(function initLock(){
+$('authModes').addEventListener('click', e=>{ const b = e.target.closest('[data-authmode]'); if(b) setAuthMode(b.dataset.authmode); });
+$('replayTour').addEventListener('click', ()=>startTour());
+$('helpTour').addEventListener('click', ()=>startTour());
+
+/* =========================================================
+   First-time walkthrough
+   ========================================================= */
+const TOUR = [
+  { t:'ברוך הבא! 👋', d:'זאת אפליקציה לניהול ההוצאות בטיול. היא ממירה כל הוצאה לשקלים לפי השער של אותו רגע, מחשבת תקציב יומי לכל מדינה ומנהלת את המזומן שלך.\n\nבוא נעבור על הכל בקצרה. זה לוקח דקה.' },
+  { page:'dashboard', el:'.body > .board', t:'הלוח הראשי', d:'כאן רואים כמה הוצאת בכל הטיול, בשקלים.\n\nמתחת מופיעים השערים החיים של המטבעות שלך, והם מתעדכנים כל דקה. נקודה ירוקה אומרת שהשער עדכני.' },
+  { page:'countries', el:'#addCountryBox', enter:()=>{ $('addCountryBox').open = true; }, t:'שלב 1: בונים מסלול', d:'מוסיפים כל מדינה בטיול עם תאריך הגעה, תאריך עזיבה ותקציב בשקלים. המטבע המקומי נבחר לבד.\n\nמזה האפליקציה יודעת איפה אתה נמצא וכמה מותר לך להוציא בכל יום.' },
+  { page:'dashboard', el:'.body > .board', t:'התקציב היומי', d:'כשאתה בתוך מדינה מהמסלול, מופיע כאן "עכשיו ב…" עם כמה מותר להוציא היום וכמה כבר הוצאת.\n\nחסכת אתמול? היום מותר לך יותר. הגזמת? התקציב היומי קטן.' },
+  { page:'dashboard', el:'#fab', t:'שלב 2: רושמים הוצאה', d:'הכפתור העגול מוסיף הוצאה. זה מה שתעשה הכי הרבה.\n\nהמדינה והמטבע כבר מסומנים לפי איפה שאתה נמצא, אז בדרך כלל רק מקלידים סכום.' },
+  { sheet:true, el:'#fAmount', t:'הסכום', d:'מקלידים את הסכום במטבע המקומי, ומתחת רואים מיד כמה זה בשקלים.\n\nהשער ננעל ברגע השמירה ולא משתנה אחר כך, גם אם השער יזוז מחר.' },
+  { sheet:true, el:'#fMethod', t:'כרטיס או מזומן', d:'💳 כרטיס: מחושב לפי השער ועוד עמלת הכרטיס שלך.\n💵 מזומן: יורד מארנק המזומן ומחושב לפי השער שבאמת שילמת בכספומט.\n\nהאפליקציה זוכרת מה בחרת בפעם הקודמת.' },
+  { sheet:true, el:'#fCats', t:'קטגוריה', d:'בוחרים על מה הלך הכסף. ככה תראה בסוף כמה הוצאת על אוכל, לינה, תחבורה וכו׳.\n\nאפשר גם להוסיף תיאור קצר, אבל זה לא חובה.' },
+  { page:'ledger', el:'.nav [data-page=ledger]', t:'כל ההוצאות', d:'בלשונית הזאת ההוצאות מסודרות לפי מדינה.\n\nלוחצים על מדינה כדי לפתוח את כל העסקאות שלה, ולוחצים על עסקה כדי לערוך או למחוק אותה.' },
+  { page:'wallet', el:'.nav [data-page=wallet]', t:'שלב 3: מזומן', d:'כשמושכים מכספומט או מחליפים כסף, רושמים כאן כמה קיבלת ביד וכמה ירד לך בשקלים.\n\nככה רואים כמה מזומן נשאר וכמה שילמת על עמלות. מדי פעם עושים "ספירת ארנק" כדי לתפוס קניות קטנות ששכחת לרשום.' },
+  { page:'shared', el:'.nav [data-page=shared]', t:'נוסעים עם מישהו?', d:'בלשונית "משותף" מוסיפים שותפים לטיול. שם אפשר לנהל קופה משותפת במזומן, לחלק הוצאות ולראות מי חייב למי.\n\nבלשונית הזאת הכפתור העגול הופך לכתום ורושם הוצאה מהקופה.' },
+  { page:'dashboard', el:'.hdr-btn[data-page=help]', t:'לא הבנת משהו?', d:'❓ פותח מילון מושגים עם הסבר פשוט לכל דבר באפליקציה.\n\nגם סימני ה־? הקטנים שמפוזרים באפליקציה מובילים להסבר.' },
+  { page:'dashboard', el:'.hdr-btn[data-page=settings]', t:'חשוב: גיבוי', d:'הנתונים נשמרים רק בטלפון. אם הוא יאבד, הם ייעלמו.\n\nבהגדרות ⚙️ לוחצים "שלח גיבוי" ושולחים לעצמך בוואטסאפ כל כמה ימים. שם גם מגדירים את עמלת הכרטיס שלך ואת הכניסה.' },
+  { t:'זהו, אפשר להתחיל! ✈️', d:'הצעד הראשון: להוסיף את המדינה הראשונה למסלול.\n\nאת ההדרכה אפשר לראות שוב בכל זמן, מההגדרות או ממילון המושגים.', final:true }
+];
+let tourI = 0, tourSheetOpen = false;
+function startTour(){ tourI = 0; $('tour').hidden = false; showTourStep(); }
+function endTour(goRoute){
+  $('tour').hidden = true; LS.set('tour-done', '1');
+  if(tourSheetOpen){ resetForm(); closeSheet(); tourSheetOpen = false; }
+  if(goRoute){ go('countries'); $('addCountryBox').open = true; setTimeout(()=>$('acName').focus({ preventScroll:true }), 300); }
+  else go('dashboard');
+}
+function showTourStep(){
+  const s = TOUR[tourI];
+  if(s.sheet && !tourSheetOpen){ closeCash(); resetForm(); openSheet(); tourSheetOpen = true; }
+  if(!s.sheet && tourSheetOpen){ resetForm(); closeSheet(); tourSheetOpen = false; }
+  if(s.page) go(s.page);
+  if(s.enter) s.enter();
+  $('tourTitle').textContent = s.t;
+  $('tourText').innerHTML = esc(s.d).replace(/\n/g, '<br>');
+  $('tourDots').innerHTML = TOUR.map((_,i)=>`<i class="${i===tourI?'on':i<tourI?'done':''}"></i>`).join('');
+  $('tourPrev').hidden = tourI === 0;
+  $('tourNext').textContent = s.final ? '🧭 להוסיף מדינה ראשונה' : tourI === 0 ? 'בוא נתחיל' : 'הבא';
+  $('tourSkip').textContent = s.final ? 'אחר כך' : 'דלג';
+  const hole = $('tourHole'), card = $('tourCard');
+  hole.hidden = true; card.className = 'tour-card mid';
+  const el = s.el ? document.querySelector(s.el) : null;
+  if(!el || !el.offsetParent && getComputedStyle(el).position !== 'fixed') return;
+  el.scrollIntoView({ block:'center', behavior:'instant' in window ? 'instant' : 'auto' });
+  setTimeout(()=>{
+    if(TOUR[tourI] !== s) return;
+    const r = el.getBoundingClientRect(), pad = 6;
+    Object.assign(hole.style, { top:(r.top-pad)+'px', left:(r.left-pad)+'px', width:(r.width+pad*2)+'px', height:(r.height+pad*2)+'px' });
+    hole.hidden = false;
+    card.className = 'tour-card ' + (r.top + r.height/2 > innerHeight/2 ? 'top' : 'bottom');
+  }, s.sheet ? 380 : 120);
+}
+$('tourNext').addEventListener('click', ()=>{ if(TOUR[tourI].final) endTour(true); else { tourI++; showTourStep(); } });
+$('tourPrev').addEventListener('click', ()=>{ if(tourI > 0){ tourI--; showTourStep(); } });
+$('tourSkip').addEventListener('click', ()=>endTour(false));
+window.addEventListener('resize', ()=>{ if(!$('tour').hidden) showTourStep(); });
+
+(async function initLock(){
+  const a = getAuth();
   let open = false; try{ open = sessionStorage.getItem(SESSION_KEY) === '1'; }catch(e){}
-  if(!getAuth()) showLock('create');
-  else if(!open) showLock('login');
-  renderAuthInfo();
+  if(!a) showLock('create');
+  else if(authMode(a) !== 'remember' && !open){
+    if(authMode(a) === 'faceid' && a.cred){ showLock('face'); }
+    else showLock('login');
+  }
+  renderAuthSettings();
 })();
 
 
