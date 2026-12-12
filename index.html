@@ -18,6 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
 :root{
   --main:#0f8a8a; --main-dark:#0b6f78; --main-2:#1fb5a3;
   --grad:linear-gradient(135deg,#0b6f78 0%,#1fb5a3 100%);
@@ -588,7 +589,8 @@ body.locked{overflow:hidden}
     <div class="card">
       <h2>🔐 כניסה</h2>
       <p class="muted" style="margin-bottom:10px" id="authInfo"></p>
-      <div class="field"><label>כשפותחים את האפליקציה</label><div class="chips" id="authModes"></div></div>
+      <div class="field"><label>כשפותחים את האפליקציה</label><div class="chips" id="authModes"></div><div class="form-err" id="authErr" style="text-align:right"></div></div>
+      <button class="btn btn-soft" id="faceTest" style="width:100%;margin-bottom:8px" hidden>🙂 בדוק את Face ID עכשיו</button>
       <div class="btn-row"><button class="btn btn-soft" id="lockNow">🔒 נעל עכשיו</button><button class="btn btn-soft" id="changePass">החלף סיסמה</button></div>
       <button class="btn btn-soft" id="replayTour" style="width:100%;margin-top:8px">🎓 הדרכה מההתחלה</button>
     </div>
@@ -1819,7 +1821,8 @@ function applyKind(){
   $('fOtherCur').hidden = pexp; $('fCurHint').hidden = pexp;
   $('fPotWhoBox').hidden = !dep;
   if(dep) $('fPotWho').innerHTML = ['me', ...(state.partners || [])].map(p=>`<button class="chip ${form.potWho===p?'on':''}" data-potwhoform="${esc(p)}">${esc(who(p))}</button>`).join('');
-  ['fCatField','fCountryRow','fPreChip'].forEach(id=>{ $(id).hidden = dep; });
+  ['fCatField','fCountryRow'].forEach(id=>{ $(id).hidden = dep; });
+  $('fPreChip').hidden = dep || pexp;
   if(dep || pexp){ $('fShareBox').hidden = true; $('fCardBox').hidden = true; $('manualWrap').hidden = true; }
   if(!editingId){
     $('formTitle').textContent = dep ? '👫 הפקדה לקופה המשותפת' : pexp ? '💸 הוצאה מהקופה המשותפת' : 'הוצאה חדשה';
@@ -2555,7 +2558,7 @@ function closeSheet(){ $('addSheet').classList.remove('open'); document.body.sty
 $('addSheet').addEventListener('click', e=>{ if(e.target.id === 'addSheet'){ resetForm(); closeSheet(); } });
 $('cashSheet').addEventListener('click', e=>{ if(e.target.id === 'cashSheet') closeCash(); });
 $('cashBody').addEventListener('input', updateCashHint);
-$('cashBody').addEventListener('change', e=>{ if(cashSheet.mode === 'potout' && e.target.id === 'cxCur'){ cashSheet.cur = e.target.value; renderCashSheet(); return; } if(e.target.id === 'cxSCur'){ cashSheet.scur = e.target.value; renderCashSheet(); return; } if(e.target.id === 'cxCur' && cashSheet.mode !== 'withdraw'){ cashSheet.cur = e.target.value; renderCashSheet(); } else updateCashHint(); });
+$('cashBody').addEventListener('change', e=>{ const later = ()=>setTimeout(renderCashSheet, 0); if(cashSheet.mode === 'potout' && e.target.id === 'cxCur'){ cashSheet.cur = e.target.value; later(); return; } if(e.target.id === 'cxSCur'){ cashSheet.scur = e.target.value; later(); return; } if(e.target.id === 'cxCur' && cashSheet.mode !== 'withdraw'){ cashSheet.cur = e.target.value; later(); } else updateCashHint(); });
 
 /* =========================================================
    Events
@@ -2719,7 +2722,7 @@ $('sCards').addEventListener('change', e=>{
   c.name = row.querySelector('.cr-name').value.trim() || c.name;
   const f = parseNum(row.querySelector('.cr-feev').value);
   c.fee = isFinite(f) && f >= 0 && f < 20 ? f : 0;
-  saveState(); renderAll(); toast('הכרטיס עודכן');
+  saveState(); setTimeout(renderAll, 0); toast('הכרטיס עודכן');
 });
 $('sAddPartner').addEventListener('click', ()=>{
   const n = $('sNewPartner').value.trim();
@@ -2805,12 +2808,27 @@ const authMode = a => (a && a.mode) || 'remember';
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const bioName = isIOS ? 'Face ID' : 'טביעת אצבע / זיהוי פנים';
 let faceOk = null;
+const faceApi = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && window.isSecureContext);
 async function faceAvailable(){
   if(faceOk !== null) return faceOk;
-  try{ faceOk = !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }
-  catch(e){ faceOk = false; }
+  if(!faceApi()){ faceOk = false; return false; }
+  try{ faceOk = PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable ? await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() : true; }
+  catch(e){ faceOk = true; }
+  if(!faceOk && isIOS) faceOk = true; // some iOS versions answer false but still work: let the person try
   return faceOk;
 }
+const inAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Telegram|TikTok/i.test(navigator.userAgent);
+function faceError(e){
+  const n = e && e.name;
+  if(!faceApi() || n === 'NotSupportedError')
+    return inAppBrowser ? 'האתר נפתח בתוך וואטסאפ / אינסטגרם, ושם Face ID לא עובד. פתח אותו בספארי (⋯ ואז "פתח בספארי").' : 'הדפדפן הזה לא תומך ב־' + bioName + '. נסה בספארי.';
+  if(n === 'NotAllowedError') return 'החלון של ' + bioName + ' נסגר או לא אושר. נסה שוב, ובחלון שנפתח לחץ "המשך".';
+  if(n === 'InvalidStateError') return bioName + ' כבר רשום בטלפון הזה לאפליקציה. נסה "פתח עם ' + bioName + '".';
+  if(n === 'SecurityError') return 'הדפדפן חוסם ' + bioName + ' בכתובת הזאת. פתח את האתר בספארי מהכתובת הרגילה.';
+  if(n === 'AbortError') return 'הפעולה בוטלה. נסה שוב.';
+  return bioName + ' לא הצליח (' + (n || 'שגיאה') + (e && e.message ? ': ' + e.message : '') + ')';
+}
+let lastFaceErr = '';
 async function registerFace(){
   const a = getAuth(); if(!a) return false;
   try{
@@ -2821,20 +2839,21 @@ async function registerFace(){
       pubKeyCredParams:[{ type:'public-key', alg:-7 }, { type:'public-key', alg:-257 }],
       authenticatorSelection:{ authenticatorAttachment:'platform', userVerification:'required', residentKey:'preferred' },
       timeout:60000, attestation:'none' } });
-    if(!cred) return false;
+    if(!cred){ lastFaceErr = faceError(null); return false; }
     a.cred = b64u(cred.rawId); a.mode = 'faceid'; setAuth(a);
     return true;
-  }catch(e){ console.warn('face register', e); return false; }
+  }catch(e){ console.warn('face register', e); lastFaceErr = faceError(e); return false; }
 }
 async function checkFace(){
   const a = getAuth(); if(!a || !a.cred) return false;
   try{
     const r = await navigator.credentials.get({ publicKey:{
       challenge: crypto.getRandomValues(new Uint8Array(32)),
-      allowCredentials:[{ type:'public-key', id: unb64u(a.cred), transports:['internal'] }],
+      allowCredentials:[{ type:'public-key', id: unb64u(a.cred) }],
       userVerification:'required', timeout:60000, rpId: location.hostname } });
-    return !!r && b64u(r.rawId) === a.cred;
-  }catch(e){ console.warn('face check', e); return false; }
+    if(r && b64u(r.rawId) === a.cred) return true;
+    lastFaceErr = 'זוהה מפתח אחר. היכנס עם סיסמה והפעל ' + bioName + ' מחדש בהגדרות.'; return false;
+  }catch(e){ console.warn('face check', e); lastFaceErr = faceError(e); return false; }
 }
 
 let lockMode = 'login';
@@ -2895,10 +2914,11 @@ async function lockSubmit(){
   if(lockMode === 'change'){ hideLock(); toast('✓ הסיסמה הוחלפה'); return; }
   if(await faceAvailable()) showLock('offer'); else finishFirstLogin();
 }
-async function faceUnlock(){
+async function faceUnlock(auto){
   $('lockErr').textContent = '';
   if(await checkFace()) hideLock();
-  else $('lockErr').textContent = `${bioName} לא הצליח. נסה שוב, או היכנס עם סיסמה.`;
+  else if(auto === true) $('lockErr').textContent = '';
+  else $('lockErr').textContent = lastFaceErr || `${bioName} לא הצליח. נסה שוב, או היכנס עם סיסמה.`;
 }
 function forgotPass(){
   if(!confirm('אין דרך לשחזר את הסיסמה, כי היא שמורה רק בטלפון.\n\nאפשר לאפס: כל הנתונים בטלפון יימחקו, ותיצור משתמש חדש. אחר כך תוכל לשחזר מקובץ גיבוי.\n\nלאפס?')) return;
@@ -2908,16 +2928,19 @@ function forgotPass(){
 }
 async function renderAuthSettings(){
   const a = getAuth(), el = $('authInfo'); if(!el || !a) return;
+  $('faceTest').hidden = !a.cred;
   const m = authMode(a), fa = await faceAvailable();
   el.textContent = `מחובר בתור ${a.user}.`;
-  const opts = [['remember','להישאר מחובר'], ...(fa ? [['faceid', bioName]] : []), ['password','סיסמה בכל פעם']];
-  $('authModes').innerHTML = opts.map(([k,l])=>`<button class="chip ${m===k?'on':''}" data-authmode="${k}">${l}</button>`).join('');
+  const opts = [['remember','להישאר מחובר'], ...(fa ? [['faceid', '🙂 ' + bioName]] : []), ['password','סיסמה בכל פעם']];
+  $('authModes').innerHTML = opts.map(([k,l])=>`<button class="chip ${m===k?'on':''}" data-authmode="${k}">${l}</button>`).join('')
+    + (fa ? '' : `<div class="muted" style="width:100%;margin-top:6px;font-size:12px">${esc(faceError({ name:'NotSupportedError' }))}</div>`);
   $('lockNow').hidden = m === 'remember';
 }
 async function setAuthMode(m){
   const a = getAuth(); if(!a) return;
   if(m === 'faceid' && !a.cred){
-    if(!(await registerFace())){ toast(`${bioName} לא הופעל`); return; }
+    if(!(await registerFace())){ $('authErr').textContent = lastFaceErr; return; }
+    $('authErr').textContent = '';
   } else { a.mode = m; setAuth(a); }
   renderAuthSettings();
   toast(m === 'remember' ? '✓ תישאר מחובר' : m === 'faceid' ? `✓ ${bioName} יופעל בכל פתיחה` : '✓ תתבקש סיסמה בכל פתיחה');
@@ -2925,14 +2948,19 @@ async function setAuthMode(m){
 $('lockGo').addEventListener('click', lockSubmit);
 ['lockUser','lockPass','lockPass2'].forEach(id=>$(id).addEventListener('keydown', e=>{ if(e.key === 'Enter') lockSubmit(); }));
 $('lockForgot').addEventListener('click', forgotPass);
-$('lockFace').addEventListener('click', faceUnlock);
+$('lockFace').addEventListener('click', ()=>faceUnlock(false));
 $('lockUsePass').addEventListener('click', ()=>showLock('login'));
-$('offerFace').addEventListener('click', async ()=>{ if(!(await registerFace())) toast(`${bioName} לא הופעל. תישאר מחובר`); finishFirstLogin(); });
+$('offerFace').addEventListener('click', async ()=>{
+  $('lockErr').textContent = '';
+  if(await registerFace()){ finishFirstLogin(); toast(`✓ ${bioName} הופעל`); }
+  else $('lockErr').textContent = lastFaceErr + ' אפשר לנסות שוב, או לבחור "להישאר מחובר".';
+});
 $('offerSkip').addEventListener('click', finishFirstLogin);
 $('lockNow').addEventListener('click', ()=>{ try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){} const a = getAuth(); showLock(authMode(a) === 'faceid' && a.cred ? 'face' : 'login'); });
 $('changePass').addEventListener('click', ()=>showLock('change'));
 $('authModes').addEventListener('click', e=>{ const b = e.target.closest('[data-authmode]'); if(b) setAuthMode(b.dataset.authmode); });
 $('replayTour').addEventListener('click', ()=>startTour());
+$('faceTest').addEventListener('click', async ()=>{ $('authErr').textContent = ''; if(await checkFace()) toast(`✓ ${bioName} עובד`); else $('authErr').textContent = lastFaceErr; });
 $('helpTour').addEventListener('click', ()=>startTour());
 
 /* =========================================================
@@ -2997,7 +3025,7 @@ window.addEventListener('resize', ()=>{ if(!$('tour').hidden) showTourStep(); })
   let open = false; try{ open = sessionStorage.getItem(SESSION_KEY) === '1'; }catch(e){}
   if(!a) showLock('create');
   else if(authMode(a) !== 'remember' && !open){
-    if(authMode(a) === 'faceid' && a.cred){ showLock('face'); }
+    if(authMode(a) === 'faceid' && a.cred){ showLock('face'); faceUnlock(true); }
     else showLock('login');
   }
   renderAuthSettings();
