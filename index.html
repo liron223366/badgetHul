@@ -423,6 +423,24 @@ body.locked{overflow:hidden}
 .tour-btns .btn{flex:1;padding:12px}
 .tour-btns .btn[hidden]{display:none}
 .tour-card .lock-link{display:block;margin:8px auto 0}
+.chip-add{background:transparent;border:1.5px dashed var(--border);color:var(--muted)}
+.guide-sec{padding:0;overflow:hidden}
+.guide-sec summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:15px 16px;font-weight:800;font-size:15.5px}
+.guide-sec summary::-webkit-details-marker{display:none}
+.guide-sec summary::after{content:'▾';margin-inline-start:auto;color:var(--muted);font-size:12px;transition:transform .2s}
+.guide-sec[open] summary::after{transform:rotate(180deg)}
+.guide-sec .hi{font-size:20px;width:28px;text-align:center}
+.guide-body{padding:0 16px 16px;font-size:14.5px;line-height:1.65}
+.guide-intro{color:var(--muted);margin:0 0 10px}
+.guide-steps{margin:0;padding:0;list-style:none;counter-reset:st}
+.guide-steps li{counter-increment:st;position:relative;padding:8px 38px 8px 0;border-bottom:1px solid var(--border)}
+.guide-steps li:last-child{border-bottom:0}
+.guide-steps li::before{content:counter(st);position:absolute;right:0;top:8px;width:26px;height:26px;border-radius:50%;background:var(--main-light);color:var(--main);font-weight:800;font-size:13px;display:grid;place-items:center}
+.guide-tips{margin-top:10px;background:var(--main-light);border-radius:12px;padding:8px 12px}
+.guide-tips p{margin:4px 0}
+.guide-faq{padding:10px 0;border-bottom:1px solid var(--border)}
+.guide-faq:last-child{border-bottom:0}
+.guide-faq p{margin:4px 0 0;color:var(--text)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -470,7 +488,7 @@ body.locked{overflow:hidden}
     <span class="header-logo">✈️</span>
     <input class="trip-name" id="tripName" placeholder="שם הטיול" aria-label="שם הטיול" maxlength="60">
     <span class="home-badge">₪ שקל</span>
-    <button class="hdr-btn" data-page="help" aria-label="מילון מושגים">❓</button>
+    <button class="hdr-btn" data-page="help" aria-label="מדריך ומילון מושגים">❓</button>
     <button class="hdr-btn" data-page="settings" aria-label="הגדרות">⚙️</button>
   </div>
 </header>
@@ -543,10 +561,17 @@ body.locked{overflow:hidden}
   <section class="page" id="page-wallet"><div id="wallet"></div></section>
   <section class="page" id="page-shared"><div id="shared"></div></section>
   <section class="page" id="page-help">
-    <div class="card"><h2>📖 מילון מושגים</h2><p class="muted" style="margin-bottom:10px">כל המושגים באפליקציה, בשפה פשוטה. לחיצה על מושג פותחת הסבר. גם סימני ה־? שבאפליקציה מובילים לכאן.</p>
-      <input class="input" id="helpSearch" type="search" placeholder="🔍 חיפוש מושג">
-      <button class="btn btn-soft" id="helpTour" style="width:100%;margin-top:10px">🎓 הדרכה שלב אחרי שלב</button></div>
-    <div id="helpList"></div>
+    <div class="seg" id="helpTabs"><button data-helptab="guide" class="on">📘 מדריך שימוש</button><button data-helptab="gloss">📖 מילון מושגים</button></div>
+    <div id="guideWrap">
+      <div class="card"><h2>📘 איך משתמשים באפליקציה</h2><p class="muted" style="margin-bottom:10px">כל מה שצריך לדעת, לפי נושאים. לוחצים על נושא כדי לפתוח אותו.</p>
+        <button class="btn btn-main" id="helpTour" style="width:100%">🎓 סיור מודרך במסכים</button></div>
+      <div id="guideList"></div>
+    </div>
+    <div id="glossWrap" hidden>
+      <div class="card"><h2>📖 מילון מושגים</h2><p class="muted" style="margin-bottom:10px">כל המושגים באפליקציה, בשפה פשוטה. גם סימני ה־? שבאפליקציה מובילים לכאן.</p>
+        <input class="input" id="helpSearch" type="search" placeholder="🔍 חיפוש מושג"></div>
+      <div id="helpList"></div>
+    </div>
   </section>
 
   <!-- SETTINGS -->
@@ -569,7 +594,7 @@ body.locked{overflow:hidden}
     </div>
     <div class="card">
       <h2>💳 הכרטיסים שלי</h2>
-      <p class="muted" style="margin-bottom:10px">ברוב כרטיסי האשראי יש עמלה על עסקה במטבע חוץ, לרוב בערך 2% עד 3.5%. את האחוז המדויק אפשר למצוא בפירוט החיוב או באפליקציה של חברת האשראי.</p>
+      <p class="muted" style="margin-bottom:10px">לכל כרטיס שם ואחוז עמלה משלו. כשרושמים הוצאה בוחרים באיזה כרטיס שילמת, והעמלה שלו מתווספת לבד. ברוב הכרטיסים העמלה בערך 2% עד 3.5%. האחוז המדויק מופיע בפירוט החיוב או באפליקציה של חברת האשראי.</p>
       <div id="sCards"></div>
       <button class="btn btn-soft" id="sAddCard" style="width:100%;margin-top:8px">＋ הוסף כרטיס</button>
       <div class="muted" id="sCardFees" style="margin-top:8px"></div>
@@ -1493,11 +1518,12 @@ function renderPartners(){
 /* ---------- form: card choice + sharing ---------- */
 function renderFormExtras(){
   const cards = state.cards || [];
-  const showCards = form.method === 'card' && form.currency !== HOME && cards.length > 1;
+  const showCards = form.method === 'card' && form.currency !== HOME && cards.length > 0;
   $('fCardBox').hidden = !showCards;
   if(showCards){
     if(!cards.find(c=>c.id === form.cardId)) form.cardId = cards[0].id;
-    $('fCards').innerHTML = cards.map(c=>`<button class="chip ${c.id===form.cardId?'on':''}" data-card="${esc(c.id)}">${esc(c.name)}${c.fee?` <small>${c.fee}%</small>`:''}</button>`).join('');
+    $('fCards').innerHTML = cards.map(c=>`<button class="chip ${c.id===form.cardId?'on':''}" data-card="${esc(c.id)}">${esc(c.name)} <small>עמלה ${c.fee || 0}%</small></button>`).join('')
+      + `<button class="chip chip-add" data-go="settings">＋ כרטיס / עמלה</button>`;
   }
   const ps = state.partners || [];
   $('fShareBox').hidden = !ps.length;
@@ -1943,7 +1969,7 @@ function renderHelp(){
   $('helpList').innerHTML = out || '<div class="empty">לא נמצא מושג כזה.</div>';
 }
 function showHelp(id){
-  go('help');
+  go('help'); setHelpTab('gloss');
   $('helpSearch').value = ''; renderHelp();
   const el = $('help-' + id);
   if(el){ el.open = true; setTimeout(()=>el.scrollIntoView({ behavior:'smooth', block:'center' }), 60); el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'), 1600); }
@@ -1957,6 +1983,117 @@ function openPotExpense(){
   go('add'); form.kind = 'potExpense';
   form.currency = cs.sort((a,b)=>cash.pot.W[b].cost - cash.pot.W[a].cost)[0];
   renderForm();
+}
+
+/* =========================================================
+   User guide (מדריך)
+   ========================================================= */
+const GUIDE = [
+  { id:'start', icon:'🚀', t:'מתחילים: מה עושים פעם אחת', intro:'כמה דקות של הכנה לפני הטיול, ומשם הכל עובד לבד.', steps:[
+    'יוצרים שם משתמש וסיסמה. אפשר להפעיל Face ID, או פשוט להישאר מחובר.',
+    'בהגדרות ⚙️, בכרטיס "💳 הכרטיסים שלי", מוסיפים כל כרטיס אשראי שתשתמש בו בחו״ל, עם אחוז העמלה שלו.',
+    'בלשונית 🧭 מסלול מוסיפים כל מדינה: תאריך הגעה, תאריך עזיבה ותקציב בשקלים. המטבע המקומי נבחר לבד.',
+    'אם יש הוצאות שכבר שילמת (טיסות, ביטוח, ציוד), רושמים אותן עם הכפתור "✈️ הוצאה לפני הטיול".',
+    'בהגדרות לוחצים "📤 שלח גיבוי" ושולחים לעצמך בוואטסאפ.',
+    'מתקינים במסך הבית: בספארי לוחצים על כפתור השיתוף ⬆️ ואז "הוסף למסך הבית".'
+  ]},
+  { id:'add', icon:'➕', t:'רישום הוצאה', intro:'זה מה שתעשה הכי הרבה. לוקח כמה שניות.', steps:[
+    'לוחצים על הכפתור העגול בפינה.',
+    'מקלידים את הסכום, כמו שכתוב על הקבלה, במטבע המקומי. מתחת רואים מיד כמה זה בשקלים.',
+    'בודקים את המטבע. הוא נבחר לפי המדינה שאתה נמצא בה. שילמת במטבע אחר (למשל דולרים)? לוחצים עליו, או בוחרים מתוך "＋ מטבע אחר".',
+    'בוחרים איך שילמת: 💳 כרטיס או 💵 מזומן. אם כרטיס, בוחרים באיזה כרטיס.',
+    'בוחרים קטגוריה, ואם רוצים כותבים תיאור קצר.',
+    'לוחצים "הוסף הוצאה". מופיעה הודעה עם הסכום בשקלים וכמה נשאר לך להיום.'
+  ], tips:[
+    'שכחת לרשום אתמול? משנים את התאריך בטופס.',
+    'יודע בדיוק כמה חויבת (מהפירוט של חברת האשראי)? פותחים "שילמתי בשער אחר" ומקלידים את השער.',
+    'טעית? בדף ההוצאות לוחצים על ההוצאה, מתקנים ושומרים. אפשר גם למחוק, ויש כפתור "בטל" למקרה שמחקת בטעות.'
+  ]},
+  { id:'cards', icon:'💳', t:'כרטיסי אשראי ועמלות', intro:'רוב כרטיסי האשראי הישראליים לוקחים עמלה על כל עסקה במטבע חוץ. בלי לרשום אותה, הסה״כ באפליקציה יוצא נמוך ממה שתשלם בפועל.', steps:[
+    'בהגדרות ⚙️, בכרטיס "💳 הכרטיסים שלי", נותנים לכל כרטיס שם (למשל "מקס" או "ישראכרט") וכותבים את אחוז העמלה שלו.',
+    'יש לך כמה כרטיסים? לוחצים "＋ הוסף כרטיס". לכל כרטיס יש עמלה משלו.',
+    'כשמוסיפים הוצאה בכרטיס, בוחרים באיזה כרטיס שילמת, והעמלה שלו מתווספת לבד.',
+    'בדף ההוצאות, ליד כל הוצאה בכרטיס, מופיע באיזה כרטיס היא שולמה. בהגדרות רואים כמה שילמת עד עכשיו על עמלות.'
+  ], tips:[
+    'איפה מוצאים את אחוז העמלה? בפירוט החיוב של עסקה בחו״ל, באפליקציה של חברת האשראי, או בשיחה איתה. בדרך כלל זה בין 2% ל־3.5%. יש כרטיסים בלי עמלה בכלל, ואז כותבים 0.',
+    'שינוי העמלה של כרטיס משפיע גם על הוצאות שכבר נרשמו בו.'
+  ]},
+  { id:'cash', icon:'💵', t:'מזומן', intro:'האפליקציה מחזיקה "ארנק" לכל מטבע, וכך יודעת כמה מזומן יש לך וכמה הוא באמת עלה לך.', steps:[
+    'כשמושכים מכספומט או מחליפים כסף: בלשונית 💵 מזומן לוחצים "רישום משיכה". כותבים כמה קיבלת ביד, וכמה ירד לך בשקלים (מהאפליקציה של הבנק או מהקבלה).',
+    'האפליקציה מחשבת את "השער שלך", כולל עמלות הכספומט, ומראה כמה שילמת על ההמרה.',
+    'כשקונים במזומן, בוחרים 💵 מזומן בטופס. ההוצאה יורדת מהארנק ומחושבת לפי השער שלך.',
+    'כל כמה ימים עושים "🧮 ספירה": סופרים כמה יש בארנק ומקלידים. מה שחסר נרשם כ"מזומן לא רשום", וכך הסה״כ נשאר מדויק גם אם שכחת לרשום מים או טיפ.',
+    'לפני שעוזבים מדינה מופיעה תזכורת על השארית. בוחרים אם החלפת אותה למטבע אחר, לשקלים, או שבזבזת אותה.'
+  ], tips:[
+    'משיכה היא לא הוצאה. הכסף רק עובר לארנק, והוא נספר כשקונים איתו.',
+    'כשהמזומן עומד להיגמר, מופיע ⚠️ בראש המסך.'
+  ]},
+  { id:'route', icon:'🧭', t:'מסלול ותקציב יומי', intro:'זה הלב של האפליקציה בטיול ארוך.', steps:[
+    'כל מדינה במסלול מקבלת תאריכים ותקציב בשקלים.',
+    'כשאתה בתוך מדינה, מופיע בראש המסך "עכשיו ב…", עם כמה מותר להוציא היום וכמה כבר הוצאת.',
+    'התקציב היומי מתעדכן כל יום לפי מה שנשאר: חסכת אתמול, היום מותר לך יותר. הגזמת, הוא קטן.',
+    'בכרטיס של כל מדינה יש תחזית ("בקצב הנוכחי תסיים עם…"), חלוקה לפי קטגוריות, ו"📋 דף מחירים מהיר" שמראה כמה שווים בשקלים סכומים נפוצים במטבע המקומי.',
+    'למעלה בלשונית המסלול יש תחזית לכל הטיול: האם תסיים עם כסף בכיס או בחריגה.'
+  ], tips:[
+    'מדינה שהסתיימה מראה כמה חסכת, והחיסכון נשאר לטובת המשך הטיול.',
+    'אם לא תגדיר תקציב כולל בהגדרות, הוא יהיה סכום התקציבים של המדינות.'
+  ]},
+  { id:'shared', icon:'👫', t:'נוסעים יחד: מי חייב למי', intro:'כל אחד רואה בתקציב רק את מה ששייך לו, והאפליקציה זוכרת מי חייב למי.', steps:[
+    'בלשונית 👫 משותף מוסיפים את מי שנוסע איתך.',
+    'בטופס ההוספה מופיע "של מי ההוצאה":\n• "רק שלי": הוצאה פרטית. אם השותף שילם עליה, בוחרים אותו ב"מי שילם", ואז אתה חייב לו.\n• "משותף": מתחלקים. אפשר "שווה בשווה" או "סכום אחר" (למשל 68 ₪ מתוך 200).\n• "כולו של…": שילמת משהו רק בשבילו, והוא חייב לך הכל.',
+    'בלשונית המשותף, בכרטיס "מי חייב למי", רואים את המצב.',
+    'כשמישהו מחזיר כסף לוחצים "רשום החזר": בוחרים מי החזיר למי, איך (ביט, העברה, מזומן) וכמה. אפשר גם החזר חלקי.',
+    'כשהתחשבנתם עד הסוף, לוחצים "סגרנו".'
+  ], tips:[
+    'השותף "החזיר" לך בכך שהזמין אותך לארוחה? רושמים את הארוחה כ"רק שלי", ומי שילם הוא השותף. החוב מתקזז לבד.',
+    'הנתונים לא עוברים בין הטלפונים. כדאי שאחד מכם ינהל את החשבון המשותף.'
+  ]},
+  { id:'pot', icon:'🏦', t:'קופה משותפת במזומן', intro:'כל אחד מכניס מזומן לקופה אחת, ומשלמים ממנה על דברים משותפים.', steps:[
+    'כשאתה מכניס כסף לקופה: בטופס ההוספה הרגיל בוחרים "👫 לקופה" ומקלידים סכום. הכסף יורד לבד מארנק המזומן שלך.',
+    'כשהשותף מכניס כסף: בלשונית המשותף לוחצים "➕ הפקדה" ובוחרים את השם שלו.',
+    'כשמשלמים מהקופה: בלשונית המשותף לוחצים על הכפתור הכתום. ההוצאה מתחלקת שווה בשווה בין כולם, ואין שם אפשרות אחרת.',
+    'בטבלה "מי שם כמה" רואים לכל אחד כמה הכניס, מה החלק שלו בהוצאות, וכמה מהכסף שלו עוד בקופה.',
+    'בסוף, או כשמישהו צריך את הכסף שלו, לוחצים "🔚 חלוקה" ורושמים מי לקח כמה. מה שאתה לוקח חוזר לארנק שלך.'
+  ], tips:[
+    'הפקדה היא לא הוצאה. רק תשלום מהקופה נספר בתקציב, ורק החלק שלך.',
+    'אי אפשר לשלם מהקופה יותר ממה שיש בה.'
+  ]},
+  { id:'view', icon:'📊', t:'לראות לאן הלך הכסף', steps:[
+    '📊 סיכום: הסה״כ, ההוצאות של היום, ממוצע ליום, חלוקה לפי קטגוריות, המסלול, וגרף של 14 הימים האחרונים. יש שם גם "המרה מהירה" לבדוק מחיר בלי לרשום הוצאה.',
+    '💳 הוצאות: כל ההוצאות מסודרות לפי מדינה. לוחצים על מדינה כדי לראות את כל העסקאות שלה לפי ימים. יש גם חיפוש.',
+    'בהגדרות לוחצים "📊 ייצוא לאקסל" כדי לקבל קובץ עם כל ההוצאות.'
+  ]},
+  { id:'backup', icon:'💾', t:'גיבוי וטלפון חדש', intro:'הנתונים שמורים רק בטלפון שלך, ולא בשום שרת. זה שומר על הפרטיות, אבל אם הטלפון יאבד הם ייעלמו.', steps:[
+    'כל כמה ימים: בהגדרות לוחצים "📤 שלח גיבוי לוואטסאפ / מייל" ושולחים לעצמך.',
+    'אם עברו 3 ימים בלי גיבוי, תופיע תזכורת כתומה בדף הסיכום.',
+    'בטלפון חדש: פותחים את האתר, יוצרים משתמש, ובהגדרות לוחצים "📥 שחזר מקובץ" ובוחרים את קובץ הגיבוי.'
+  ], tips:[ 'את קובץ הגיבוי שולחים רק לעצמך. מי שיקבל אותו יוכל לראות את כל ההוצאות שלך.' ]},
+  { id:'faq', icon:'🙋', t:'שאלות נפוצות', faq:[
+    ['למה הסכום באפליקציה שונה ממה שחויבתי בפועל?', 'חברת האשראי ממירה לפי השער שלה ביום החיוב, ומוסיפה עמלה. אם תגדיר את אחוז העמלה הנכון של הכרטיס, הפער יהיה קטן. רוצה סכום מדויק לגמרי? פותחים את ההוצאה ומקלידים את השער שבפירוט, תחת "שילמתי בשער אחר".'],
+    ['השער השתנה מאז שקניתי. למה ההוצאה לא השתנתה?', 'כל הוצאה נשמרת לפי השער של הרגע שבו רשמת אותה, כי זה מה ששילמת. כך הסכומים לא קופצים כל יום.'],
+    ['אם אין לי אינטרנט?', 'אחרי ההתקנה במסך הבית, האפליקציה עובדת גם בלי אינטרנט. ההוצאה נרשמת לפי השער האחרון שנשמר, ומתעדכנת לשער הנכון כשהחיבור חוזר.'],
+    ['אם אשלח את הקישור לחבר, הוא יראה את הנתונים שלי?', 'לא. כל אחד מקבל אפליקציה ריקה משלו, והנתונים נשמרים רק בטלפון שלו.'],
+    ['שכחתי את הסיסמה.', 'אין דרך לשחזר אותה, כי היא שמורה רק בטלפון. אפשר לאפס במסך הכניסה ("שכחתי סיסמה"), ואז לשחזר את הנתונים מקובץ גיבוי.'],
+    ['איך מקבלים גרסה חדשה של האפליקציה?', 'סוגרים אותה לגמרי ופותחים מחדש. הנתונים נשארים.']
+  ]}
+];
+function renderGuide(){
+  const el = $('guideList'); if(!el) return;
+  el.innerHTML = GUIDE.map(g=>`<details class="card guide-sec" id="guide-${g.id}">
+    <summary><span class="hi">${g.icon}</span>${esc(g.t)}</summary>
+    <div class="guide-body">
+      ${g.intro ? `<p class="guide-intro">${esc(g.intro)}</p>` : ''}
+      ${g.steps ? `<ol class="guide-steps">${g.steps.map(s=>`<li>${esc(s).replace(/\n/g,'<br>')}</li>`).join('')}</ol>` : ''}
+      ${g.tips ? `<div class="guide-tips">${g.tips.map(s=>`<p>💡 ${esc(s)}</p>`).join('')}</div>` : ''}
+      ${g.faq ? g.faq.map(([q,a])=>`<div class="guide-faq"><b>${esc(q)}</b><p>${esc(a)}</p></div>`).join('') : ''}
+    </div></details>`).join('');
+}
+let helpTab = 'guide';
+function setHelpTab(t){
+  helpTab = t;
+  document.querySelectorAll('#helpTabs button').forEach(b=>b.classList.toggle('on', b.dataset.helptab === t));
+  $('guideWrap').hidden = t !== 'guide'; $('glossWrap').hidden = t !== 'gloss';
+  if(t === 'guide') renderGuide(); else renderHelp();
 }
 
 /* =========================================================
@@ -2117,7 +2254,8 @@ let openCountries = null; // Set of expanded countries (null = not initialised y
 function itemHtml(e){
   const v = valueOf(e), c = catOf(e.category);
   const rateTxt = e.currency === HOME || v == null || !e.amount ? '' : `${e.method === 'cash' ? 'שער מזומן' : 'שער'} ${fmtRate(v/e.amount)}`;
-  const sub = [e.note ? e.category : '', rateTxt].filter(Boolean).join(' · ');
+  const cardTxt = e.method === 'card' && e.currency !== HOME && cardFor(e) ? `💳 ${cardFor(e).name}` : '';
+  const sub = [e.note ? e.category : '', cardTxt, rateTxt].filter(Boolean).join(' · ');
   const sp = e.split;
   const tag = (e.method === 'pot' ? '<span class="tag">🏦 מהקופה</span>' : isShared(e) ? `<span class="tag">👫 ${sp.full === 'me' ? esc(sp.payer) + ' שילם/ה עליי' : sp.full ? 'בשביל ' + esc(sp.full) : sp.payer && sp.payer !== 'me' ? 'שילם/ה ' + esc(sp.payer) : sp.custom ? 'חלוקה לפי סכום' : '1/' + (sp.with.length+1)}</span>` : '') + (e.method === 'cash' ? '<span class="tag">💵 מזומן</span>' : '') + (e.lock && e.lock.manual && e.method !== 'cash' ? '<span class="tag">שער ידני</span>' : '');
   return `<button class="item" data-edit="${esc(e.id)}">
@@ -2551,7 +2689,7 @@ function go(page, keepEdit){
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on', p.id === 'page-'+page));
   window.scrollTo({ top:0, behavior:'smooth' });
   const fab = $('fab'); fab.classList.toggle('pot', page === 'shared' && (state.partners || []).length > 0); fab.hidden = page === 'help' || page === 'settings';
-  if(page === 'help') renderHelp();
+  if(page === 'help') setHelpTab(helpTab);
 }
 function openSheet(){ $('addSheet').classList.add('open'); document.body.style.overflow = 'hidden'; }
 function closeSheet(){ $('addSheet').classList.remove('open'); document.body.style.overflow = ''; }
@@ -2732,6 +2870,7 @@ $('sAddPartner').addEventListener('click', ()=>{
 });
 $('shareApp').addEventListener('click', shareApp);
 $('helpSearch').addEventListener('input', renderHelp);
+$('helpTabs').addEventListener('click', e=>{ const b = e.target.closest('[data-helptab]'); if(b) setHelpTab(b.dataset.helptab); });
 function download(name, text, type){
   const blob = new Blob([text], { type });
   const a = document.createElement('a');
@@ -2980,7 +3119,7 @@ const TOUR = [
   { page:'shared', el:'.nav [data-page=shared]', t:'נוסעים עם מישהו?', d:'בלשונית "משותף" מוסיפים שותפים לטיול. שם אפשר לנהל קופה משותפת במזומן, לחלק הוצאות ולראות מי חייב למי.\n\nבלשונית הזאת הכפתור העגול הופך לכתום ורושם הוצאה מהקופה.' },
   { page:'dashboard', el:'.hdr-btn[data-page=help]', t:'לא הבנת משהו?', d:'❓ פותח מילון מושגים עם הסבר פשוט לכל דבר באפליקציה.\n\nגם סימני ה־? הקטנים שמפוזרים באפליקציה מובילים להסבר.' },
   { page:'dashboard', el:'.hdr-btn[data-page=settings]', t:'חשוב: גיבוי', d:'הנתונים נשמרים רק בטלפון. אם הוא יאבד, הם ייעלמו.\n\nבהגדרות ⚙️ לוחצים "שלח גיבוי" ושולחים לעצמך בוואטסאפ כל כמה ימים. שם גם מגדירים את עמלת הכרטיס שלך ואת הכניסה.' },
-  { t:'זהו, אפשר להתחיל! ✈️', d:'הצעד הראשון: להוסיף את המדינה הראשונה למסלול.\n\nאת ההדרכה אפשר לראות שוב בכל זמן, מההגדרות או ממילון המושגים.', final:true }
+  { t:'זהו, אפשר להתחיל! ✈️', d:'הצעד הראשון: להוסיף את המדינה הראשונה למסלול.\n\nמדריך מלא, לפי נושאים, נמצא תמיד מאחורי הכפתור ❓ למעלה.', final:true }
 ];
 let tourI = 0, tourSheetOpen = false;
 function startTour(){ tourI = 0; $('tour').hidden = false; showTourStep(); }
